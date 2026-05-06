@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>the git deck — flashcards for git fluency</title>
+  <meta name="description" content="A flashcard game for learning 60 git commands across 3 levels of fluency.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌸</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+
+  <style>
+    html, body { margin: 0; padding: 0; min-height: 100%; background: #001935; }
+    #root { min-height: 100vh; }
+  </style>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useCallback } = React;
+
+    // ---------- localStorage shim that mimics the original storage API ----------
+    if (!window.storage) {
+      window.storage = {
+        get: async (key) => {
+          try {
+            const value = localStorage.getItem(key);
+            return value !== null ? { key, value, shared: false } : null;
+          } catch (e) { throw e; }
+        },
+        set: async (key, value) => {
+          localStorage.setItem(key, value);
+          return { key, value, shared: false };
+        },
+      };
+    }
+
+    // ---------- Data ----------
+    const COMMANDS = {
+      easy: [
+        { command: "git init", description: "Initialize a new Git repository in the current directory." },
+        { command: "git clone <url>", description: "Copy an existing remote repository to your local machine." },
+        { command: "git status", description: "Show the state of your working directory and staging area." },
+        { command: "git add <file>", description: "Stage changes to a specific file for the next commit." },
+        { command: "git add .", description: "Stage every change in the current directory and below." },
+        { command: "git commit -m \"msg\"", description: "Record the staged changes to the repository with a message." },
+        { command: "git push", description: "Upload your local branch commits to the remote repository." },
+        { command: "git pull", description: "Fetch from the remote and merge into the current branch in one step." },
+        { command: "git log", description: "Display the commit history for the current branch." },
+        { command: "git diff", description: "Show unstaged changes between your working tree and the index." },
+        { command: "git branch", description: "List all local branches in the current repository." },
+        { command: "git checkout <branch>", description: "Switch your working tree to an existing branch." },
+        { command: "git checkout -b <branch>", description: "Create a new branch and switch to it in one command." },
+        { command: "git merge <branch>", description: "Combine the named branch into the current branch." },
+        { command: "git remote -v", description: "List the URLs of all configured remote repositories." },
+        { command: "git fetch", description: "Download objects and refs from a remote without merging." },
+        { command: "git rm <file>", description: "Remove a file from the working tree and stage the deletion." },
+        { command: "git mv <old> <new>", description: "Rename or move a file and stage the change in one step." },
+        { command: "git restore <file>", description: "Discard uncommitted changes in the working tree for a file." },
+        { command: "git config --global user.name", description: "Set your author name globally for all repositories." },
+      ],
+      medium: [
+        { command: "git stash", description: "Temporarily shelve uncommitted changes so you can work on something else." },
+        { command: "git stash pop", description: "Reapply the most recent stash and remove it from the stack." },
+        { command: "git rebase <branch>", description: "Reapply your commits on top of another base branch." },
+        { command: "git cherry-pick <commit>", description: "Apply the changes from a specific commit onto the current branch." },
+        { command: "git reset --hard <ref>", description: "Reset HEAD, the index, and the working tree to match a given reference." },
+        { command: "git reset --soft HEAD~1", description: "Undo the last commit but keep its changes staged." },
+        { command: "git revert <commit>", description: "Create a new commit that undoes the changes of a previous commit." },
+        { command: "git tag <name>", description: "Mark a specific commit with a label, typically for releases." },
+        { command: "git blame <file>", description: "Show which commit and author last modified each line of a file." },
+        { command: "git bisect", description: "Use binary search through history to find the commit that introduced a bug." },
+        { command: "git reflog", description: "Show a log of every change to HEAD, including resets and rebases." },
+        { command: "git switch <branch>", description: "Switch branches — the modern, focused alternative to checkout." },
+        { command: "git clean -fd", description: "Remove untracked files and directories from the working tree." },
+        { command: "git commit --amend", description: "Replace the most recent commit with a new one." },
+        { command: "git push --force-with-lease", description: "Force-push, but abort if the remote has commits you haven't seen." },
+        { command: "git rebase -i <ref>", description: "Interactively reorder, squash, or edit a series of commits." },
+        { command: "git log --oneline --graph", description: "Show a condensed, ASCII-graph view of the commit history." },
+        { command: "git diff --staged", description: "Show changes that are staged but not yet committed." },
+        { command: "git branch -d <branch>", description: "Delete a local branch that has already been fully merged." },
+        { command: "git remote add <name> <url>", description: "Register a new remote repository under the given name." },
+      ],
+      hard: [
+        { command: "git filter-repo", description: "Rewrite repository history at scale — the modern replacement for filter-branch." },
+        { command: "git rev-parse HEAD", description: "Resolve a ref or revision into its full SHA-1 object name." },
+        { command: "git update-ref", description: "Safely update the value of a ref to point at a given object." },
+        { command: "git symbolic-ref HEAD", description: "Read, update, or delete which branch HEAD points to." },
+        { command: "git fsck", description: "Verify the connectivity and validity of the objects in the database." },
+        { command: "git gc", description: "Clean up unnecessary files and optimize the local repository." },
+        { command: "git cat-file -p <hash>", description: "Pretty-print the contents of a Git object given its hash." },
+        { command: "git hash-object <file>", description: "Compute the SHA-1 hash of a file as Git would store it." },
+        { command: "git ls-tree <ref>", description: "List the contents of a tree object at a given revision." },
+        { command: "git pack-refs", description: "Pack heads and tags into a single file for more efficient access." },
+        { command: "git merge-base <a> <b>", description: "Find the best common ancestor commit between two references." },
+        { command: "git rerere", description: "Reuse recorded resolutions for conflicts you've solved before." },
+        { command: "git worktree add", description: "Check out an additional linked working tree from the same repository." },
+        { command: "git submodule update --init --recursive", description: "Initialize and clone every nested submodule of the project." },
+        { command: "git bundle create", description: "Package repository objects into a single file you can transfer offline." },
+        { command: "git format-patch <range>", description: "Generate patch files from a range of commits, ready to email." },
+        { command: "git am <patch>", description: "Apply patches from a mailbox file as new commits." },
+        { command: "git notes add", description: "Attach metadata to a commit without changing the commit's hash." },
+        { command: "git sparse-checkout", description: "Limit the working tree to only a subset of the repository's files." },
+        { command: "git replace <orig> <new>", description: "Substitute one object for another in the object database." },
+      ],
+    };
+
+    // ---------- Constants ----------
+    const STORAGE_KEY = "git-flash-progress-v1";
+    const MASTERY_STREAK = 3;
+    const LEVEL_THRESHOLD = 16;
+    const LEVEL_ORDER = ["easy", "medium", "hard"];
+
+    const T = {
+      bg: "#001935", bgDeep: "#000d1f", bgRaised: "#0d2548",
+      card: "#ffffff", ink: "#001935", inkSoft: "#3d567a",
+      white: "#ffffff", cream: "#fff8e7", muted: "#7d99c2",
+      rule: "rgba(255,255,255,0.10)", ruleStrong: "rgba(255,255,255,0.18)",
+      pink: "#ff62b0", pinkDark: "#e84a99",
+      green: "#00cf35", greenDark: "#00a82a",
+      yellow: "#ffe600", yellowDark: "#e6cd00",
+      red: "#ff5566", blue: "#36a9ff",
+    };
+
+    const LEVEL_META = {
+      easy:   { name: "Foundations",       subtitle: "The daily commands you reach for without thinking.", num: "01", color: T.pink,   colorDark: T.pinkDark,   emoji: "🌸" },
+      medium: { name: "Working Knowledge", subtitle: "The toolkit that separates fluent users from beginners.", num: "02", color: T.green,  colorDark: T.greenDark,  emoji: "🌿" },
+      hard:   { name: "Plumbing & Power",  subtitle: "Internals, history rewriting, and the rarely-trodden corners.", num: "03", color: T.yellow, colorDark: T.yellowDark, emoji: "⚡" },
+    };
+
+    // ---------- Helpers ----------
+    const initProgress = () => {
+      const cards = {};
+      LEVEL_ORDER.forEach((lvl) => {
+        COMMANDS[lvl].forEach((c) => {
+          cards[c.command] = { seen: 0, correct: 0, streak: 0, mastered: false };
+        });
+      });
+      return { cards, sessions: 0, totalAnswers: 0, totalCorrect: 0 };
+    };
+
+    const masteredCount = (progress, level) =>
+      COMMANDS[level].filter((c) => progress.cards[c.command]?.mastered).length;
+
+    const isLevelUnlocked = (progress, level) => {
+      if (level === "easy") return true;
+      if (level === "medium") return masteredCount(progress, "easy") >= LEVEL_THRESHOLD;
+      if (level === "hard") return masteredCount(progress, "medium") >= LEVEL_THRESHOLD;
+      return false;
+    };
+
+    const pickNextCard = (progress, level, lastCommand) => {
+      const cards = COMMANDS[level];
+      const unmastered = cards.filter((c) => !progress.cards[c.command]?.mastered);
+      let pool = unmastered.length > 0 ? unmastered : cards;
+      if (pool.length > 1 && lastCommand) {
+        const filtered = pool.filter((c) => c.command !== lastCommand);
+        if (filtered.length) pool = filtered;
+      }
+      const weighted = pool.map((c) => {
+        const stat = progress.cards[c.command] || { seen: 0, streak: 0 };
+        const weight = 1 + Math.max(0, 3 - stat.seen) + (stat.streak === 0 ? 1 : 0);
+        return { card: c, weight };
+      });
+      const total = weighted.reduce((s, w) => s + w.weight, 0);
+      let r = Math.random() * total;
+      for (const w of weighted) {
+        r -= w.weight;
+        if (r <= 0) return w.card;
+      }
+      return weighted[0].card;
+    };
+
+    // ---------- Icons ----------
+    const LockIcon = ({ size = 14 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </svg>
+    );
+    const CheckIcon = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+    );
+    const XIcon = ({ size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    );
+    const ArrowRight = ({ size = 14 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="5" y1="12" x2="19" y2="12" />
+        <polyline points="12 5 19 12 12 19" />
+      </svg>
+    );
+    const ArrowLeft = ({ size = 14 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="19" y1="12" x2="5" y2="12" />
+        <polyline points="12 19 5 12 12 5" />
+      </svg>
+    );
+
+    // ---------- App ----------
+    function App() {
+      const [progress, setProgress] = useState(null);
+      const [view, setView] = useState("home");
+      const [activeLevel, setActiveLevel] = useState(null);
+      const [card, setCard] = useState(null);
+      const [revealed, setRevealed] = useState(false);
+      const [session, setSession] = useState({ correct: 0, total: 0, justAnswered: null });
+      const [loading, setLoading] = useState(true);
+      const [storageWarning, setStorageWarning] = useState(false);
+      const [showResetConfirm, setShowResetConfirm] = useState(false);
+      const [justUnlocked, setJustUnlocked] = useState(null);
+
+      useEffect(() => {
+        let cancelled = false;
+        (async () => {
+          try {
+            const res = await window.storage.get(STORAGE_KEY);
+            if (!cancelled) {
+              if (res && res.value) {
+                const parsed = JSON.parse(res.value);
+                const fresh = initProgress();
+                const cards = { ...fresh.cards, ...parsed.cards };
+                setProgress({ ...fresh, ...parsed, cards });
+              } else {
+                setProgress(initProgress());
+              }
+            }
+          } catch {
+            if (!cancelled) {
+              setProgress(initProgress());
+              setStorageWarning(true);
+            }
+          }
+          if (!cancelled) setLoading(false);
+        })();
+        return () => { cancelled = true; };
+      }, []);
+
+      const persist = useCallback(async (next) => {
+        setProgress(next);
+        try { await window.storage.set(STORAGE_KEY, JSON.stringify(next)); }
+        catch { setStorageWarning(true); }
+      }, []);
+
+      const startLevel = (level) => {
+        if (!isLevelUnlocked(progress, level)) return;
+        setActiveLevel(level);
+        setSession({ correct: 0, total: 0, justAnswered: null });
+        setCard(pickNextCard(progress, level, null));
+        setRevealed(false);
+        setView("study");
+      };
+
+      const exitToHome = () => {
+        setView("home");
+        setActiveLevel(null);
+        setCard(null);
+        setRevealed(false);
+        setJustUnlocked(null);
+      };
+
+      const reveal = () => setRevealed(true);
+
+      const recordAnswer = (knew) => {
+        if (!card) return;
+        const cur = progress.cards[card.command] || { seen: 0, correct: 0, streak: 0, mastered: false };
+        const wasMastered = cur.mastered;
+        const next = {
+          seen: cur.seen + 1,
+          correct: cur.correct + (knew ? 1 : 0),
+          streak: knew ? cur.streak + 1 : 0,
+          mastered: knew ? cur.streak + 1 >= MASTERY_STREAK : false,
+        };
+        const newProgress = {
+          ...progress,
+          cards: { ...progress.cards, [card.command]: next },
+          totalAnswers: progress.totalAnswers + 1,
+          totalCorrect: progress.totalCorrect + (knew ? 1 : 0),
+        };
+
+        let unlocked = null;
+        if (next.mastered && !wasMastered) {
+          const justNow = masteredCount(newProgress, activeLevel);
+          const before = masteredCount(progress, activeLevel);
+          if (before < LEVEL_THRESHOLD && justNow >= LEVEL_THRESHOLD) {
+            if (activeLevel === "easy") unlocked = "medium";
+            else if (activeLevel === "medium") unlocked = "hard";
+          }
+        }
+
+        persist(newProgress);
+        setSession((s) => ({ correct: s.correct + (knew ? 1 : 0), total: s.total + 1, justAnswered: knew }));
+        setJustUnlocked(unlocked);
+
+        // Show the flash, then begin flipping the card back to the front.
+        setTimeout(() => {
+          setRevealed(false);
+          setSession((s) => ({ ...s, justAnswered: null }));
+        }, 650);
+        // Swap to the next card only when the card is edge-on mid-flip,
+        // so the back never reveals the new answer before the flip completes.
+        setTimeout(() => {
+          setCard(pickNextCard(newProgress, activeLevel, card.command));
+        }, 1000);
+      };
+
+      const resetAll = async () => {
+        const fresh = initProgress();
+        await persist(fresh);
+        setShowResetConfirm(false);
+        exitToHome();
+      };
+
+      if (loading) {
+        return (
+          <div style={S.loadingShell}>
+            <GlobalStyle />
+            <div style={S.loadingDot} />
+          </div>
+        );
+      }
+
+      return (
+        <div style={S.shell}>
+          <GlobalStyle />
+          <BgDecoration />
+          <div style={S.frame}>
+            {storageWarning && (
+              <div style={S.warning}>
+                ⚠️ Progress can't save in this environment — stats will only last for this session.
+              </div>
+            )}
+            {view === "home" ? (
+              <Home progress={progress} onStart={startLevel} onReset={() => setShowResetConfirm(true)} />
+            ) : (
+              <Study
+                level={activeLevel}
+                card={card}
+                revealed={revealed}
+                session={session}
+                progress={progress}
+                justUnlocked={justUnlocked}
+                onReveal={reveal}
+                onAnswer={recordAnswer}
+                onExit={exitToHome}
+              />
+            )}
+          </div>
+          {showResetConfirm && (
+            <ResetModal onCancel={() => setShowResetConfirm(false)} onConfirm={resetAll} />
+          )}
+        </div>
+      );
+    }
+
+    function Home({ progress, onStart, onReset }) {
+      const totalMastered = LEVEL_ORDER.reduce((s, l) => s + masteredCount(progress, l), 0);
+      const accuracy = progress.totalAnswers > 0
+        ? Math.round((progress.totalCorrect / progress.totalAnswers) * 100)
+        : null;
+
+      return (
+        <div style={S.home}>
+          <header style={S.header}>
+            <div style={S.eyebrow}>
+              <span style={S.eyebrowDot} /> 60 commands · 3 levels · 1 you
+            </div>
+            <h1 style={S.title}>
+              the <span style={S.titleAccent}>git</span> deck
+            </h1>
+            <p style={S.lede}>
+              a flashcard game for getting fluent in git. master the easy ones to unlock medium, then go all the way down into the plumbing.
+            </p>
+          </header>
+
+          <section style={S.statsBar}>
+            <div style={{ ...S.stat, borderColor: T.pink }}>
+              <div style={S.statValue}>{totalMastered}<span style={S.statUnit}>/60</span></div>
+              <div style={{ ...S.statLabel, color: T.pink }}>mastered</div>
+            </div>
+            <div style={{ ...S.stat, borderColor: T.green }}>
+              <div style={S.statValue}>{accuracy != null ? accuracy : "—"}{accuracy != null && <span style={S.statUnit}>%</span>}</div>
+              <div style={{ ...S.statLabel, color: T.green }}>accuracy</div>
+            </div>
+            <div style={{ ...S.stat, borderColor: T.yellow }}>
+              <div style={S.statValue}>{progress.totalAnswers}</div>
+              <div style={{ ...S.statLabel, color: T.yellow }}>answers</div>
+            </div>
+          </section>
+
+          <section style={S.levels}>
+            {LEVEL_ORDER.map((lvl, idx) => (
+              <LevelCard
+                key={lvl}
+                levelKey={lvl}
+                mastered={masteredCount(progress, lvl)}
+                unlocked={isLevelUnlocked(progress, lvl)}
+                onStart={() => onStart(lvl)}
+                prevName={idx > 0 ? LEVEL_META[LEVEL_ORDER[idx - 1]].name : null}
+              />
+            ))}
+          </section>
+
+          <footer style={S.footer}>
+            <span style={S.footerNote}>
+              ✦ master 3 in a row to lock a card in · 16 of 20 unlocks the next level ✦
+            </span>
+            <button className="gf-link" style={S.linkButton} onClick={onReset}>
+              reset progress
+            </button>
+          </footer>
+        </div>
+      );
+    }
+
+    function LevelCard({ levelKey, mastered, unlocked, onStart, prevName }) {
+      const meta = LEVEL_META[levelKey];
+      const total = 20;
+      const pct = (mastered / total) * 100;
+      const thresholdPct = (LEVEL_THRESHOLD / total) * 100;
+      return (
+        <article
+          className={unlocked ? "gf-level-card" : "gf-level-card gf-locked"}
+          style={{
+            ...S.levelCard,
+            borderTopColor: unlocked ? meta.color : "rgba(255,255,255,0.15)",
+            opacity: unlocked ? 1 : 0.55,
+          }}
+        >
+          <div style={S.levelHead}>
+            <div style={S.levelHeadLeft}>
+              <span style={{ ...S.levelEmoji, background: unlocked ? meta.color : "rgba(255,255,255,0.1)" }}>
+                {meta.emoji}
+              </span>
+              <div>
+                <div style={{ ...S.levelNum, color: unlocked ? meta.color : T.muted }}>level {meta.num}</div>
+                <h2 style={S.levelName}>{meta.name}</h2>
+              </div>
+            </div>
+            {!unlocked && (
+              <span style={S.lockedTag}>
+                <LockIcon size={12} /> finish {LEVEL_THRESHOLD} of {prevName?.toLowerCase()}
+              </span>
+            )}
+          </div>
+
+          <p style={S.levelSub}>{meta.subtitle}</p>
+
+          <div style={S.progressTrack}>
+            <div style={{ ...S.progressFill, width: `${pct}%`, background: meta.color }} />
+            <div style={{ ...S.progressMarker, left: `${thresholdPct}%` }} title={`unlock at ${LEVEL_THRESHOLD}`} />
+          </div>
+
+          <div style={S.levelFooter}>
+            <span style={S.levelCount}>
+              <strong style={{ color: unlocked ? meta.color : T.muted }}>{mastered}</strong>
+              <span style={{ color: T.muted }}> / {total} mastered</span>
+            </span>
+            {unlocked ? (
+              <button
+                className="gf-pill-btn"
+                style={{ ...S.startBtn, background: meta.color, color: levelKey === "hard" ? T.ink : T.white }}
+                onClick={onStart}
+              >
+                {mastered > 0 ? "continue" : "begin"} <ArrowRight size={14} />
+              </button>
+            ) : (
+              <button style={S.startBtnDisabled} disabled>
+                <LockIcon size={12} /> locked
+              </button>
+            )}
+          </div>
+        </article>
+      );
+    }
+
+    function Study({ level, card, revealed, session, progress, justUnlocked, onReveal, onAnswer, onExit }) {
+      const meta = LEVEL_META[level];
+      const m = masteredCount(progress, level);
+      const sessionAcc = session.total > 0 ? Math.round((session.correct / session.total) * 100) : null;
+      const cardStat = card ? progress.cards[card.command] : null;
+      const flash = session.justAnswered === true ? "right" : session.justAnswered === false ? "wrong" : null;
+
+      return (
+        <div style={S.study}>
+          <div style={S.studyTopBar}>
+            <button className="gf-pill-btn" style={S.backBtn} onClick={onExit}>
+              <ArrowLeft size={12} /> back
+            </button>
+            <div style={S.studyMeta}>
+              <span style={{ ...S.studyChip, background: meta.color, color: level === "hard" ? T.ink : T.white }}>
+                {meta.emoji} {meta.name.toLowerCase()}
+              </span>
+              <span style={S.studyMetaText}>{m}/20 mastered</span>
+              {sessionAcc != null && <span style={S.studyMetaText}>· {sessionAcc}% this round</span>}
+            </div>
+          </div>
+
+          {justUnlocked && (
+            <div style={S.unlockBanner}>
+              🎉 you unlocked <strong>{LEVEL_META[justUnlocked].name}</strong>!
+            </div>
+          )}
+
+          <div style={S.cardStage}>
+            <div
+              style={{
+                ...S.flashcard,
+                transform: revealed ? "rotateY(180deg)" : "rotateY(0deg)",
+                boxShadow: flash === "right"
+                  ? `0 0 0 4px ${T.green}, 0 24px 48px -16px rgba(0,0,0,0.6)`
+                  : flash === "wrong"
+                  ? `0 0 0 4px ${T.red}, 0 24px 48px -16px rgba(0,0,0,0.6)`
+                  : "0 24px 48px -16px rgba(0,0,0,0.5), 0 8px 20px -8px rgba(0,0,0,0.4)",
+              }}
+            >
+              <div style={{ ...S.face, ...S.faceFront, borderTop: `8px solid ${meta.color}` }}>
+                <div style={S.cardCorner}>
+                  <span style={S.cardCornerLabel}>what's the command for...</span>
+                  {cardStat && (
+                    <span style={S.streakRow}>
+                      {Array.from({ length: MASTERY_STREAK }).map((_, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            ...S.streakPip,
+                            background: i < cardStat.streak ? T.green : "transparent",
+                            borderColor: i < cardStat.streak ? T.green : "rgba(0,25,53,0.2)",
+                          }}
+                        />
+                      ))}
+                    </span>
+                  )}
+                </div>
+                <div style={S.descriptionWrap}>
+                  <p style={S.descriptionText}>{card?.description}</p>
+                </div>
+                <div style={S.cardBottom}>
+                  <button className="gf-pill-btn" style={S.revealBtn} onClick={onReveal}>
+                    reveal <ArrowRight size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ ...S.face, ...S.faceBack, borderTop: `8px solid ${meta.color}` }}>
+                <div style={S.cardCorner}>
+                  <span style={S.cardCornerLabel}>the command 👇</span>
+                </div>
+                <div style={S.commandWrap}>
+                  <code style={S.commandText}>{card?.command}</code>
+                  <p style={S.commandHint}>{card?.description}</p>
+                </div>
+                <div style={S.judgmentRow}>
+                  <button className="gf-pill-btn" style={S.judgeWrong} onClick={() => onAnswer(false)}>
+                    <XIcon size={14} /> didn't know
+                  </button>
+                  <button className="gf-pill-btn" style={S.judgeRight} onClick={() => onAnswer(true)}>
+                    <CheckIcon size={14} /> i knew it
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style={S.studyHint}>
+            ✿ be honest — only mark it right if the exact command came to mind ✿
+          </div>
+        </div>
+      );
+    }
+
+    function ResetModal({ onCancel, onConfirm }) {
+      return (
+        <div style={S.modalOverlay} onClick={onCancel}>
+          <div style={S.modal} onClick={(e) => e.stopPropagation()}>
+            <h3 style={S.modalTitle}>reset everything?</h3>
+            <p style={S.modalBody}>
+              this wipes every streak, un-masters every card, and re-locks medium and hard. there's no undo.
+            </p>
+            <div style={S.modalActions}>
+              <button className="gf-pill-btn" style={S.modalCancel} onClick={onCancel}>nevermind</button>
+              <button className="gf-pill-btn" style={S.modalConfirm} onClick={onConfirm}>reset it all</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function BgDecoration() {
+      return (
+        <React.Fragment>
+          <div style={S.bgGradient} aria-hidden="true" />
+          <div style={{ ...S.blob, ...S.blobPink }} aria-hidden="true" />
+          <div style={{ ...S.blob, ...S.blobGreen }} aria-hidden="true" />
+          <div style={{ ...S.blob, ...S.blobYellow }} aria-hidden="true" />
+        </React.Fragment>
+      );
+    }
+
+    function GlobalStyle() {
+      return (
+        <style>{`
+          .gf-shell, .gf-shell * { box-sizing: border-box; }
+          .gf-shell button { font-family: inherit; cursor: pointer; border: none; }
+          .gf-shell button:disabled { cursor: not-allowed; }
+
+          .gf-pill-btn { transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease; }
+          .gf-pill-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+          .gf-pill-btn:active:not(:disabled) { transform: translateY(0); }
+
+          .gf-level-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+          .gf-level-card:not(.gf-locked):hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 36px -12px rgba(0,0,0,0.5);
+          }
+
+          .gf-link { transition: color 0.15s ease; }
+          .gf-link:hover { color: ${T.pink} !important; }
+
+          @keyframes gf-fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes gf-pulse { 0%, 100% { opacity: 0.4; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
+          @keyframes gf-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+          @keyframes gf-blob { 0%, 100% { transform: translate(0,0) scale(1); } 33% { transform: translate(30px,-20px) scale(1.05); } 66% { transform: translate(-20px,30px) scale(0.95); } }
+        `}</style>
+      );
+    }
+
+    const fontDisplay = `"Bricolage Grotesque", system-ui, -apple-system, sans-serif`;
+    const fontBody = `"Bricolage Grotesque", system-ui, -apple-system, sans-serif`;
+    const fontMono = `"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace`;
+
+    const S = {
+      shell: { minHeight: "100vh", background: T.bg, color: T.cream, fontFamily: fontBody, position: "relative", overflow: "hidden", padding: "32px 16px 64px" },
+      loadingShell: { minHeight: "100vh", background: T.bg, display: "flex", alignItems: "center", justifyContent: "center" },
+      loadingDot: { width: 14, height: 14, borderRadius: 99, background: T.pink, animation: "gf-pulse 1.2s ease-in-out infinite" },
+
+      bgGradient: {
+        position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none",
+        background: `radial-gradient(ellipse at top, rgba(255,98,176,0.08), transparent 50%),
+                     radial-gradient(ellipse at bottom right, rgba(0,207,53,0.06), transparent 50%),
+                     linear-gradient(180deg, ${T.bg} 0%, ${T.bgDeep} 100%)`,
+      },
+      blob: { position: "fixed", borderRadius: "50%", filter: "blur(80px)", pointerEvents: "none", zIndex: 0, opacity: 0.25, animation: "gf-blob 20s ease-in-out infinite" },
+      blobPink: { width: 320, height: 320, background: T.pink, top: "-100px", left: "-80px" },
+      blobGreen: { width: 280, height: 280, background: T.green, top: "40%", right: "-100px", animationDelay: "-7s" },
+      blobYellow: { width: 240, height: 240, background: T.yellow, bottom: "-60px", left: "30%", animationDelay: "-14s", opacity: 0.18 },
+
+      frame: { maxWidth: 760, margin: "0 auto", position: "relative", zIndex: 2 },
+
+      warning: { background: "rgba(255,230,0,0.12)", border: `2px solid ${T.yellow}`, color: T.yellow, padding: "12px 16px", borderRadius: 12, fontSize: 14, fontWeight: 500, marginBottom: 24 },
+
+      home: { animation: "gf-fadeIn 0.5s ease both" },
+      header: { textAlign: "center", paddingTop: 24, paddingBottom: 36, marginBottom: 36 },
+      eyebrow: { fontFamily: fontMono, fontSize: 11, letterSpacing: "0.12em", color: T.muted, marginBottom: 24, fontWeight: 500, display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 12px", background: "rgba(255,255,255,0.04)", border: `1px solid ${T.rule}`, borderRadius: 99 },
+      eyebrowDot: { width: 6, height: 6, borderRadius: 99, background: T.pink, animation: "gf-pulse 2s ease-in-out infinite" },
+      title: { fontFamily: fontDisplay, fontSize: "clamp(56px, 12vw, 96px)", lineHeight: 0.95, fontWeight: 800, margin: 0, letterSpacing: "-0.04em", color: T.white },
+      titleAccent: { color: T.pink, fontStyle: "italic", fontWeight: 800, fontFamily: fontDisplay },
+      lede: { maxWidth: 480, margin: "20px auto 0", fontSize: 17, lineHeight: 1.5, color: T.muted, fontWeight: 400 },
+
+      statsBar: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 40 },
+      stat: { background: "rgba(255,255,255,0.03)", border: "2px solid", borderRadius: 16, padding: "18px 14px", textAlign: "center" },
+      statValue: { fontFamily: fontDisplay, fontSize: 36, fontWeight: 700, color: T.white, lineHeight: 1, letterSpacing: "-0.02em" },
+      statUnit: { fontSize: 16, color: T.muted, fontWeight: 500 },
+      statLabel: { fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", marginTop: 8 },
+
+      levels: { display: "flex", flexDirection: "column", gap: 16 },
+      levelCard: { background: T.bgRaised, border: "1px solid", borderColor: "rgba(255,255,255,0.08)", borderTop: "6px solid", borderRadius: 16, padding: "24px 26px" },
+      levelHead: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 8, flexWrap: "wrap" },
+      levelHeadLeft: { display: "flex", alignItems: "center", gap: 14 },
+      levelEmoji: { width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, borderRadius: 12, flexShrink: 0 },
+      levelNum: { fontFamily: fontMono, fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 2 },
+      levelName: { fontFamily: fontDisplay, fontWeight: 700, fontSize: 24, margin: 0, color: T.white, letterSpacing: "-0.02em", lineHeight: 1.1 },
+      lockedTag: { fontFamily: fontMono, fontSize: 10, fontWeight: 600, color: T.muted, display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", border: `1px solid ${T.rule}`, borderRadius: 99, letterSpacing: "0.04em" },
+      levelSub: { color: T.muted, margin: "4px 0 18px", fontSize: 14, lineHeight: 1.5 },
+      progressTrack: { position: "relative", height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 99, marginBottom: 16, overflow: "visible" },
+      progressFill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 99, transition: "width 0.5s ease", boxShadow: "0 0 12px currentColor" },
+      progressMarker: { position: "absolute", top: -2, width: 2, height: 12, background: "rgba(255,255,255,0.4)", transform: "translateX(-1px)" },
+      levelFooter: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 },
+      levelCount: { fontFamily: fontMono, fontSize: 13, fontWeight: 500 },
+      startBtn: { fontFamily: fontDisplay, fontSize: 14, fontWeight: 700, padding: "11px 20px", borderRadius: 99, display: "inline-flex", alignItems: "center", gap: 8, letterSpacing: "-0.01em" },
+      startBtnDisabled: { fontFamily: fontDisplay, fontSize: 14, fontWeight: 600, padding: "11px 20px", background: "rgba(255,255,255,0.06)", color: T.muted, border: `1px solid ${T.rule}`, borderRadius: 99, display: "inline-flex", alignItems: "center", gap: 8 },
+
+      footer: { marginTop: 48, paddingTop: 24, borderTop: `1px solid ${T.rule}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" },
+      footerNote: { fontSize: 13, color: T.muted, fontWeight: 500 },
+      linkButton: { background: "none", color: T.muted, fontFamily: fontMono, fontSize: 12, fontWeight: 600, textDecoration: "underline", textUnderlineOffset: 4, padding: 0, letterSpacing: "0.04em" },
+
+      study: { animation: "gf-fadeIn 0.4s ease both" },
+      studyTopBar: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 22, flexWrap: "wrap" },
+      backBtn: { background: "rgba(255,255,255,0.06)", color: T.cream, fontFamily: fontDisplay, fontSize: 13, fontWeight: 600, padding: "8px 14px", borderRadius: 99, border: `1px solid ${T.rule}`, display: "inline-flex", alignItems: "center", gap: 6 },
+      studyMeta: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" },
+      studyChip: { fontFamily: fontDisplay, fontSize: 12, fontWeight: 700, padding: "6px 12px", borderRadius: 99, letterSpacing: "-0.01em" },
+      studyMetaText: { fontFamily: fontMono, fontSize: 12, color: T.muted, fontWeight: 500 },
+      unlockBanner: { background: `linear-gradient(135deg, ${T.green}, ${T.greenDark})`, color: T.white, padding: "12px 16px", borderRadius: 12, fontSize: 15, fontWeight: 600, marginBottom: 20, textAlign: "center", animation: "gf-bounce 1s ease infinite" },
+
+      cardStage: { perspective: 1800, margin: "0 auto 18px", height: 400, maxWidth: 600 },
+      flashcard: { width: "100%", height: "100%", position: "relative", transformStyle: "preserve-3d", transition: "transform 0.7s cubic-bezier(0.4, 0.0, 0.2, 1), box-shadow 0.3s ease", borderRadius: 20 },
+      face: { position: "absolute", inset: 0, backfaceVisibility: "hidden", background: T.card, color: T.ink, borderRadius: 20, padding: "22px 28px 26px", display: "flex", flexDirection: "column" },
+      faceFront: {},
+      faceBack: { transform: "rotateY(180deg)" },
+      cardCorner: { paddingBottom: 14, borderBottom: `1px solid rgba(0,25,53,0.08)`, marginBottom: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 },
+      cardCornerLabel: { fontFamily: fontMono, fontSize: 11, fontWeight: 600, color: T.inkSoft, letterSpacing: "0.06em" },
+      streakRow: { display: "flex", gap: 5 },
+      streakPip: { width: 10, height: 10, borderRadius: 99, border: "2px solid", transition: "all 0.2s" },
+      descriptionWrap: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "8px 4px" },
+      descriptionText: { fontFamily: fontDisplay, fontSize: "clamp(20px, 3.5vw, 26px)", lineHeight: 1.35, textAlign: "center", margin: 0, fontWeight: 600, color: T.ink, letterSpacing: "-0.02em" },
+      cardBottom: { display: "flex", alignItems: "center", justifyContent: "center", paddingTop: 14, borderTop: `1px solid rgba(0,25,53,0.08)` },
+      revealBtn: { background: T.ink, color: T.white, fontFamily: fontDisplay, fontSize: 14, fontWeight: 700, padding: "12px 22px", borderRadius: 99, display: "inline-flex", alignItems: "center", gap: 8, letterSpacing: "-0.01em" },
+
+      commandWrap: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: "0 4px" },
+      commandText: { fontFamily: fontMono, fontSize: "clamp(20px, 4vw, 28px)", fontWeight: 600, color: T.ink, background: "rgba(255,98,176,0.12)", border: `2px dashed ${T.pink}`, padding: "12px 20px", borderRadius: 12, textAlign: "center", wordBreak: "break-word", maxWidth: "100%" },
+      commandHint: { fontSize: 14, color: T.inkSoft, textAlign: "center", margin: 0, lineHeight: 1.45, maxWidth: 440, fontWeight: 400 },
+      judgmentRow: { display: "flex", gap: 10, paddingTop: 14, borderTop: `1px solid rgba(0,25,53,0.08)` },
+      judgeWrong: { flex: 1, background: T.red, color: T.white, padding: "12px 16px", borderRadius: 99, fontFamily: fontDisplay, fontSize: 14, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, letterSpacing: "-0.01em" },
+      judgeRight: { flex: 1, background: T.green, color: T.white, padding: "12px 16px", borderRadius: 99, fontFamily: fontDisplay, fontSize: 14, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, letterSpacing: "-0.01em" },
+      studyHint: { textAlign: "center", fontSize: 13, color: T.muted, marginTop: 14, fontWeight: 500 },
+
+      modalOverlay: { position: "fixed", inset: 0, background: "rgba(0,13,31,0.85)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: 16 },
+      modal: { background: T.bgRaised, border: `2px solid ${T.pink}`, borderRadius: 20, padding: "28px 28px 22px", maxWidth: 420, width: "100%", color: T.cream, boxShadow: `0 24px 60px -16px rgba(255,98,176,0.3)` },
+      modalTitle: { fontFamily: fontDisplay, fontSize: 24, fontWeight: 700, margin: "0 0 10px", color: T.white, letterSpacing: "-0.02em" },
+      modalBody: { fontSize: 15, lineHeight: 1.5, color: T.muted, margin: "0 0 24px" },
+      modalActions: { display: "flex", gap: 10, justifyContent: "flex-end" },
+      modalCancel: { background: "rgba(255,255,255,0.06)", color: T.cream, padding: "10px 18px", borderRadius: 99, fontFamily: fontDisplay, fontSize: 14, fontWeight: 600, border: `1px solid ${T.rule}` },
+      modalConfirm: { background: T.red, color: T.white, padding: "10px 18px", borderRadius: 99, fontFamily: fontDisplay, fontSize: 14, fontWeight: 700 },
+    };
+
+    function Wrapped() {
+      return (
+        <div className="gf-shell">
+          <App />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<Wrapped />);
+  </script>
+</body>
+</html>
